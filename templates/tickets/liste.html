@@ -1,0 +1,140 @@
+{% extends 'layout.html' %}
+{% block title %}Tickets{% endblock %}
+{% block page_title %}Tickets{% endblock %}
+{% block page_subtitle %}{{ total }} ticket{{ total|pluralize }} trouvé{{ total|pluralize }}{% endblock %}
+
+{% block page_content %}
+<!-- Filtres -->
+<div class="card p-4 mb-5">
+  <form method="get" class="flex flex-wrap items-center gap-3">
+    <div class="flex-1 min-w-48 relative">
+      <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-xs" style="color:var(--text-muted)"></i>
+      <input type="text" name="recherche" value="{{ request.GET.recherche }}" 
+             placeholder="Rechercher un ticket..." 
+             class="form-input" style="padding-left:2.25rem">
+    </div>
+    <select name="statut" class="form-select" style="width:auto;min-width:140px">
+      <option value="">Tous les statuts</option>
+      <option value="ouvert" {% if request.GET.statut == 'ouvert' %}selected{% endif %}>Ouvert</option>
+      <option value="en_cours" {% if request.GET.statut == 'en_cours' %}selected{% endif %}>En cours</option>
+      <option value="resolu" {% if request.GET.statut == 'resolu' %}selected{% endif %}>Résolu</option>
+      <option value="ferme" {% if request.GET.statut == 'ferme' %}selected{% endif %}>Fermé</option>
+    </select>
+    <select name="priorite" class="form-select" style="width:auto;min-width:160px">
+      <option value="">Toutes les priorités</option>
+      <option value="faible" {% if request.GET.priorite == 'faible' %}selected{% endif %}>Faible</option>
+      <option value="moyenne" {% if request.GET.priorite == 'moyenne' %}selected{% endif %}>Moyenne</option>
+      <option value="elevee" {% if request.GET.priorite == 'elevee' %}selected{% endif %}>Élevée</option>
+      <option value="urgente" {% if request.GET.priorite == 'urgente' %}selected{% endif %}>Urgente</option>
+    </select>
+    <button type="submit" class="btn-primary text-xs">
+      <i class="fas fa-filter"></i> Filtrer
+    </button>
+    {% if request.GET %}
+    <a href="{% url 'tickets:liste' %}" class="btn-secondary text-xs">
+      <i class="fas fa-times"></i> Effacer
+    </a>
+    {% endif %}
+  </form>
+</div>
+
+<!-- Stats rapides -->
+<div class="grid grid-cols-3 gap-3 mb-5">
+  <div class="card p-3 text-center">
+    <p class="text-xl font-800 text-blue-400">{{ stats.ouvert }}</p>
+    <p class="text-xs mt-0.5" style="color:var(--text-muted)">Ouverts</p>
+  </div>
+  <div class="card p-3 text-center">
+    <p class="text-xl font-800 text-purple-400">{{ stats.en_cours }}</p>
+    <p class="text-xs mt-0.5" style="color:var(--text-muted)">En cours</p>
+  </div>
+  <div class="card p-3 text-center">
+    <p class="text-xl font-800 text-emerald-400">{{ stats.resolu }}</p>
+    <p class="text-xs mt-0.5" style="color:var(--text-muted)">Résolus</p>
+  </div>
+</div>
+
+<!-- Liste tickets -->
+{% if tickets %}
+<div class="card overflow-hidden">
+  <div class="overflow-x-auto">
+    <table class="w-full">
+      <thead>
+        <tr style="border-bottom:1px solid var(--border)">
+          <th class="text-left px-4 py-3 text-xs font-600" style="color:var(--text-muted)">#</th>
+          <th class="text-left px-4 py-3 text-xs font-600" style="color:var(--text-muted)">Titre</th>
+          <th class="text-left px-4 py-3 text-xs font-600" style="color:var(--text-muted)">Statut</th>
+          <th class="text-left px-4 py-3 text-xs font-600" style="color:var(--text-muted)">Priorité</th>
+          {% if request.user.is_agent %}<th class="text-left px-4 py-3 text-xs font-600" style="color:var(--text-muted)">Créateur</th>{% endif %}
+          <th class="text-left px-4 py-3 text-xs font-600" style="color:var(--text-muted)">Assigné</th>
+          <th class="text-left px-4 py-3 text-xs font-600" style="color:var(--text-muted)">Date</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ticket in tickets %}
+        <tr class="hover:bg-white/3 transition-colors" style="border-bottom:1px solid rgba(255,255,255,0.04)">
+          <td class="px-4 py-3">
+            <span class="text-xs font-700" style="color:#818cf8">#{{ ticket.id }}</span>
+          </td>
+          <td class="px-4 py-3">
+            <a href="{% url 'tickets:detail' ticket.pk %}" class="text-sm font-500 hover:text-indigo-400 transition-colors">
+              {{ ticket.titre|truncatechars:50 }}
+            </a>
+            {% if ticket.categorie %}
+            <div class="mt-0.5">
+              <span class="badge" style="background:rgba(99,102,241,0.1);color:#818cf8;border:1px solid rgba(99,102,241,0.15);font-size:0.65rem">
+                {{ ticket.categorie.nom }}
+              </span>
+            </div>
+            {% endif %}
+          </td>
+          <td class="px-4 py-3"><span class="badge badge-{{ ticket.statut }}">{{ ticket.get_statut_display }}</span></td>
+          <td class="px-4 py-3"><span class="badge badge-{{ ticket.priorite }}">{{ ticket.get_priorite_display }}</span></td>
+          {% if request.user.is_agent %}
+          <td class="px-4 py-3">
+            <div class="flex items-center gap-2">
+              <div class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-700 flex-shrink-0"
+                   style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">
+                {{ ticket.createur.first_name|first|upper }}
+              </div>
+              <span class="text-xs">{{ ticket.createur.get_full_name|default:ticket.createur.username|truncatechars:20 }}</span>
+            </div>
+          </td>
+          {% endif %}
+          <td class="px-4 py-3">
+            {% if ticket.assignee %}
+            <span class="text-xs" style="color:var(--text-secondary)">{{ ticket.assignee.get_full_name|default:ticket.assignee.username|truncatechars:15 }}</span>
+            {% else %}
+            <span class="text-xs" style="color:var(--text-muted)">—</span>
+            {% endif %}
+          </td>
+          <td class="px-4 py-3">
+            <span class="text-xs" style="color:var(--text-muted)">{{ ticket.created_at|date:"d/m/Y" }}</span>
+          </td>
+          <td class="px-4 py-3">
+            <a href="{% url 'tickets:detail' ticket.pk %}" class="btn-secondary text-xs py-1 px-3">
+              <i class="fas fa-eye"></i>
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="card text-center py-16">
+  <div class="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4" style="background:rgba(99,102,241,0.1)">
+    <i class="fas fa-ticket text-2xl" style="color:var(--text-muted)"></i>
+  </div>
+  <p class="font-600 mb-1">Aucun ticket trouvé</p>
+  <p class="text-sm mb-5" style="color:var(--text-muted)">
+    {% if request.GET %}Aucun résultat pour vos filtres{% else %}Créez votre premier ticket{% endif %}
+  </p>
+  <a href="{% url 'tickets:nouveau' %}" class="btn-primary text-sm">
+    <i class="fas fa-plus"></i> Nouveau ticket
+  </a>
+</div>
+{% endif %}
+{% endblock %}

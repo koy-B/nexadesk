@@ -1,0 +1,116 @@
+{% load static %}
+<!-- Sidebar futuriste -->
+<aside class="fixed left-0 top-0 h-full w-60 z-40 flex flex-col" style="background:var(--surface-800);border-right:1px solid var(--border);">
+  <!-- Logo -->
+  <div class="flex items-center gap-3 px-5 py-5 border-b" style="border-color:var(--border);">
+    <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background:linear-gradient(135deg,#6366f1,#8b5cf6);box-shadow:0 4px 15px rgba(99,102,241,0.4);">
+      <i class="fas fa-bolt text-white text-sm"></i>
+    </div>
+    <span class="logo-text">NexaDesk</span>
+  </div>
+
+  <!-- Navigation -->
+  <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+    {% if request.user.is_admin %}
+    <p class="px-2 py-1 text-xs font-600 uppercase tracking-widest mb-2" style="color:var(--text-muted);">Administration</p>
+    <a href="{% url 'dashboard:admin' %}" class="sidebar-link {% if request.resolver_match.url_name == 'admin' %}active{% endif %}">
+      <i class="fas fa-gauge-high w-4 text-center"></i> Dashboard
+    </a>
+    <a href="{% url 'dashboard:utilisateurs' %}" class="sidebar-link {% if 'utilisateurs' in request.resolver_match.url_name %}active{% endif %}">
+      <i class="fas fa-users w-4 text-center"></i> Utilisateurs
+    </a>
+    <a href="{% url 'dashboard:categories' %}" class="sidebar-link {% if 'categories' in request.resolver_match.url_name %}active{% endif %}">
+      <i class="fas fa-tags w-4 text-center"></i> Catégories
+    </a>
+    <div class="divider"></div>
+    {% elif request.user.is_agent %}
+    <p class="px-2 py-1 text-xs font-600 uppercase tracking-widest mb-2" style="color:var(--text-muted);">Espace Agent</p>
+    <a href="{% url 'dashboard:agent' %}" class="sidebar-link {% if request.resolver_match.url_name == 'agent' %}active{% endif %}">
+      <i class="fas fa-gauge w-4 text-center"></i> Dashboard
+    </a>
+    <div class="divider"></div>
+    {% else %}
+    <p class="px-2 py-1 text-xs font-600 uppercase tracking-widest mb-2" style="color:var(--text-muted);">Mon espace</p>
+    <a href="{% url 'dashboard:index' %}" class="sidebar-link {% if request.resolver_match.url_name == 'index' %}active{% endif %}">
+      <i class="fas fa-house w-4 text-center"></i> Accueil
+    </a>
+    <div class="divider"></div>
+    {% endif %}
+
+    <p class="px-2 py-1 text-xs font-600 uppercase tracking-widest mb-2 mt-3" style="color:var(--text-muted);">Tickets</p>
+    <a href="{% url 'tickets:liste' %}" class="sidebar-link {% if 'tickets' in request.resolver_match.namespace and request.resolver_match.url_name == 'liste' %}active{% endif %}">
+      <i class="fas fa-ticket w-4 text-center"></i> Tous les tickets
+    </a>
+    <a href="{% url 'tickets:nouveau' %}" class="sidebar-link {% if request.resolver_match.url_name == 'nouveau' %}active{% endif %}">
+      <i class="fas fa-plus w-4 text-center"></i> Nouveau ticket
+    </a>
+  </nav>
+
+  <!-- User profile at bottom -->
+  <div class="px-3 py-3 border-t" style="border-color:var(--border);">
+    <!-- Notifications -->
+    <div class="relative mb-2" x-data="{open:false,count:0,notifs:[]}" 
+         x-init="fetch('/auth/api/notifications/').then(r=>r.json()).then(d=>{count=d.count;notifs=d.notifications})">
+      <button @click="open=!open;if(open&&count>0){fetch('/auth/api/notifications/marquer-lues/',{method:'POST',headers:{'X-CSRFToken':'{{ csrf_token }}'}}).then(()=>count=0)}" 
+              class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-white/5 transition-colors relative">
+        <div class="relative">
+          <i class="fas fa-bell text-sm" style="color:var(--text-secondary)"></i>
+          <span x-show="count>0" class="notification-dot"></span>
+        </div>
+        <span class="text-sm flex-1 text-left" style="color:var(--text-secondary)">Notifications</span>
+        <span x-show="count>0" x-text="count" class="badge" style="background:rgba(239,68,68,0.15);color:#f87171;border:1px solid rgba(239,68,68,0.2);padding:0px 6px;font-size:0.65rem;"></span>
+      </button>
+      <!-- Dropdown notifications -->
+      <div x-show="open" @click.outside="open=false" x-transition
+           class="absolute bottom-full left-0 mb-2 w-72 rounded-xl shadow-2xl z-50"
+           style="background:var(--surface-600);border:1px solid var(--border-hover);">
+        <div class="p-3 border-b flex items-center justify-between" style="border-color:var(--border)">
+          <span class="text-sm font-600">Notifications</span>
+          <button @click="open=false" class="text-gray-500 hover:text-gray-300"><i class="fas fa-times text-xs"></i></button>
+        </div>
+        <div class="max-h-64 overflow-y-auto">
+          <template x-if="notifs.length===0">
+            <p class="text-center text-sm py-6" style="color:var(--text-muted)">Aucune notification</p>
+          </template>
+          <template x-for="n in notifs" :key="n.id">
+            <a :href="n.ticket_id?`/tickets/${n.ticket_id}/`:'#'" 
+               class="flex items-start gap-3 px-3 py-2.5 hover:bg-white/5 transition-colors border-b" 
+               style="border-color:var(--border)">
+              <div class="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5" style="background:rgba(99,102,241,0.15)">
+                <i class="fas fa-bell text-xs" style="color:#818cf8"></i>
+              </div>
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-500" x-text="n.titre"></p>
+                <p class="text-xs truncate mt-0.5" style="color:var(--text-muted)" x-text="n.message"></p>
+                <p class="text-xs mt-1" style="color:var(--text-muted)" x-text="n.created_at"></p>
+              </div>
+            </a>
+          </template>
+        </div>
+      </div>
+    </div>
+
+    <!-- User menu -->
+    <div x-data="{open:false}">
+      <button @click="open=!open" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-white/5 transition-colors">
+        <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-700 flex-shrink-0"
+             style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">
+          {{ request.user.first_name|first|upper }}{{ request.user.last_name|first|upper }}
+        </div>
+        <div class="flex-1 text-left overflow-hidden">
+          <p class="text-xs font-600 truncate">{{ request.user.get_full_name|default:request.user.username }}</p>
+          <p class="text-xs truncate" style="color:var(--text-muted)">{{ request.user.get_role_display }}</p>
+        </div>
+        <i class="fas fa-chevron-up text-xs transition-transform" :class="open?'':'rotate-180'" style="color:var(--text-muted)"></i>
+      </button>
+      <div x-show="open" @click.outside="open=false" x-transition class="mt-1 rounded-lg overflow-hidden" style="background:var(--surface-400);border:1px solid var(--border)">
+        <a href="{% url 'accounts:profil' %}" class="flex items-center gap-2 px-3 py-2 text-xs hover:bg-white/5 transition-colors" style="color:var(--text-secondary)">
+          <i class="fas fa-user w-4 text-center"></i> Mon profil
+        </a>
+        <a href="{% url 'accounts:deconnexion' %}" class="flex items-center gap-2 px-3 py-2 text-xs hover:bg-white/5 transition-colors" style="color:#f87171">
+          <i class="fas fa-sign-out-alt w-4 text-center"></i> Déconnexion
+        </a>
+      </div>
+    </div>
+  </div>
+</aside>

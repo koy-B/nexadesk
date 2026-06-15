@@ -1,0 +1,125 @@
+{% extends 'layout.html' %}
+{% block title %}Gestion Utilisateurs{% endblock %}
+{% block page_title %}Utilisateurs{% endblock %}
+{% block page_subtitle %}{{ utilisateurs.count }} membre{{ utilisateurs.count|pluralize }} sur la plateforme{% endblock %}
+
+{% block page_content %}
+<div class="card overflow-hidden">
+  <div class="px-5 py-4 border-b flex items-center justify-between" style="border-color:var(--border)">
+    <h3 class="font-700">Tous les utilisateurs</h3>
+    <div class="flex items-center gap-3">
+      <div class="relative">
+        <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-xs" style="color:var(--text-muted)"></i>
+        <input type="text" placeholder="Rechercher..." id="search-users"
+               class="form-input" style="padding-left:2.25rem;width:200px"
+               oninput="filterUsers(this.value)">
+      </div>
+    </div>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="w-full" id="users-table">
+      <thead>
+        <tr style="border-bottom:1px solid var(--border)">
+          <th class="text-left px-5 py-3 text-xs font-600" style="color:var(--text-muted)">Utilisateur</th>
+          <th class="text-left px-5 py-3 text-xs font-600" style="color:var(--text-muted)">Email</th>
+          <th class="text-left px-5 py-3 text-xs font-600" style="color:var(--text-muted)">Rôle</th>
+          <th class="text-left px-5 py-3 text-xs font-600" style="color:var(--text-muted)">Statut</th>
+          <th class="text-left px-5 py-3 text-xs font-600" style="color:var(--text-muted)">Inscrit le</th>
+          <th class="text-left px-5 py-3 text-xs font-600" style="color:var(--text-muted)">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for user in utilisateurs %}
+        <tr class="user-row hover:bg-white/3 transition-colors" style="border-bottom:1px solid rgba(255,255,255,0.04)" data-name="{{ user.get_full_name|lower }} {{ user.username|lower }}">
+          <td class="px-5 py-3">
+            <div class="flex items-center gap-3">
+              <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-700 flex-shrink-0"
+                   style="background:linear-gradient(135deg,{% if user.role == 'admin' %}#ef4444,#dc2626{% elif user.role == 'agent' %}#6366f1,#8b5cf6{% else %}#374151,#1f2937{% endif %})">
+                {{ user.first_name|first|upper }}{{ user.last_name|first|upper }}
+              </div>
+              <div>
+                <p class="text-sm font-500">{{ user.get_full_name|default:user.username }}</p>
+                <p class="text-xs" style="color:var(--text-muted)">@{{ user.username }}</p>
+              </div>
+            </div>
+          </td>
+          <td class="px-5 py-3">
+            <span class="text-sm" style="color:var(--text-secondary)">{{ user.email|default:"—" }}</span>
+          </td>
+          <td class="px-5 py-3">
+            <span class="badge {% if user.role == 'admin' %}badge-urgente{% elif user.role == 'agent' %}badge-en_cours{% else %}badge-ouvert{% endif %}">
+              {% if user.role == 'admin' %}<i class="fas fa-shield-halved text-xs"></i>{% elif user.role == 'agent' %}<i class="fas fa-headset text-xs"></i>{% else %}<i class="fas fa-user text-xs"></i>{% endif %}
+              {{ user.get_role_display }}
+            </span>
+          </td>
+          <td class="px-5 py-3">
+            {% if user.is_active %}
+            <span class="badge badge-resolu"><i class="fas fa-circle text-xs"></i> Actif</span>
+            {% else %}
+            <span class="badge badge-ferme"><i class="fas fa-circle text-xs"></i> Inactif</span>
+            {% endif %}
+          </td>
+          <td class="px-5 py-3">
+            <span class="text-xs" style="color:var(--text-muted)">{{ user.date_joined|date:"d/m/Y" }}</span>
+          </td>
+          <td class="px-5 py-3">
+            <div class="flex items-center gap-2" x-data="{open:false}">
+              <button @click="open=!open" class="btn-secondary text-xs py-1 px-2.5">
+                <i class="fas fa-ellipsis-h"></i>
+              </button>
+              <div x-show="open" @click.outside="open=false" x-transition
+                   class="absolute ml-8 rounded-xl shadow-2xl z-50 min-w-40"
+                   style="background:var(--surface-600);border:1px solid var(--border-hover)">
+                <form method="post" action="{% url 'dashboard:modifier_utilisateur' user.pk %}">
+                  {% csrf_token %}
+                  <div class="p-3 space-y-2">
+                    <div>
+                      <label class="block text-xs mb-1" style="color:var(--text-muted)">Rôle</label>
+                      <select name="role" class="form-select text-xs">
+                        <option value="utilisateur" {% if user.role == 'utilisateur' %}selected{% endif %}>Utilisateur</option>
+                        <option value="agent" {% if user.role == 'agent' %}selected{% endif %}>Agent</option>
+                        <option value="admin" {% if user.role == 'admin' %}selected{% endif %}>Admin</option>
+                      </select>
+                    </div>
+                    <label class="flex items-center gap-2 text-xs cursor-pointer">
+                      <input type="checkbox" name="is_active" {% if user.is_active %}checked{% endif %} class="form-checkbox">
+                      <span style="color:var(--text-secondary)">Compte actif</span>
+                    </label>
+                    <button type="submit" class="btn-primary text-xs w-full justify-center py-1.5">
+                      <i class="fas fa-save"></i> Sauvegarder
+                    </button>
+                  </div>
+                </form>
+                {% if user != request.user %}
+                <div class="border-t" style="border-color:var(--border)">
+                  <form method="post" action="{% url 'dashboard:supprimer_utilisateur' user.pk %}" onsubmit="return confirm('Supprimer cet utilisateur ?')">
+                    {% csrf_token %}
+                    <button type="submit" class="w-full flex items-center gap-2 px-3 py-2 text-xs hover:bg-red-500/10 transition-colors" style="color:#f87171">
+                      <i class="fas fa-trash"></i> Supprimer
+                    </button>
+                  </form>
+                </div>
+                {% endif %}
+              </div>
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center px-5 py-10 text-sm" style="color:var(--text-muted)">Aucun utilisateur</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function filterUsers(query) {
+  document.querySelectorAll('.user-row').forEach(row => {
+    const name = row.dataset.name || '';
+    row.style.display = name.includes(query.toLowerCase()) ? '' : 'none';
+  });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends 'layout.html' %}
+{% block title %}Catégories{% endblock %}
+{% block page_title %}Catégories{% endblock %}
+{% block page_subtitle %}Gérez les catégories de tickets{% endblock %}
+
+{% block page_content %}
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+  <!-- Formulaire nouvelle catégorie -->
+  <div class="card p-5">
+    <h3 class="font-700 mb-4">Nouvelle catégorie</h3>
+    <form method="post" class="space-y-4">
+      {% csrf_token %}
+      <div>
+        <label class="block text-xs font-600 mb-1.5" style="color:var(--text-secondary)">Nom</label>
+        <input type="text" name="nom" required class="form-input" placeholder="Ex: Bug, Question, Facturation...">
+      </div>
+      <div>
+        <label class="block text-xs font-600 mb-1.5" style="color:var(--text-secondary)">Couleur</label>
+        <div class="flex items-center gap-2">
+          <input type="color" name="couleur" value="#6366f1" class="w-10 h-9 rounded-lg cursor-pointer" style="background:transparent;border:1px solid var(--border)">
+          <span class="text-xs" style="color:var(--text-muted)">Choisir une couleur</span>
+        </div>
+      </div>
+      <button type="submit" class="btn-primary w-full justify-center text-sm">
+        <i class="fas fa-plus"></i> Créer
+      </button>
+    </form>
+  </div>
+
+  <!-- Liste catégories -->
+  <div class="lg:col-span-2 card overflow-hidden">
+    <div class="px-5 py-4 border-b" style="border-color:var(--border)">
+      <h3 class="font-700">Catégories existantes ({{ categories.count }})</h3>
+    </div>
+    {% if categories %}
+    <div class="divide-y" style="border-color:var(--border)">
+      {% for cat in categories %}
+      <div class="flex items-center gap-4 px-5 py-3 hover:bg-white/3 transition-colors">
+        <div class="w-3 h-3 rounded-full flex-shrink-0" style="background:{{ cat.couleur }}"></div>
+        <div class="flex-1">
+          <p class="text-sm font-500">{{ cat.nom }}</p>
+          {% if cat.description %}<p class="text-xs mt-0.5" style="color:var(--text-muted)">{{ cat.description }}</p>{% endif %}
+        </div>
+        <span class="text-xs" style="color:var(--text-muted)">{{ cat.created_at|date:"d/m/Y" }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="text-center py-10">
+      <i class="fas fa-tags text-2xl mb-2" style="color:var(--text-muted)"></i>
+      <p class="text-sm" style="color:var(--text-muted)">Aucune catégorie</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

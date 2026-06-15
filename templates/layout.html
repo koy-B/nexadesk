@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block content %}
+<script src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+<div class="flex min-h-screen">
+  {% include 'partials/sidebar.html' %}
+  <!-- Main content -->
+  <main class="flex-1 ml-60 min-h-screen">
+    <!-- Top bar -->
+    <header class="sticky top-0 z-30 flex items-center justify-between px-6 py-4" 
+            style="background:rgba(10,10,15,0.8);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);">
+      <div>
+        <h1 class="text-lg font-700">{% block page_title %}Dashboard{% endblock %}</h1>
+        <p class="text-xs mt-0.5" style="color:var(--text-muted)">{% block page_subtitle %}{% endblock %}</p>
+      </div>
+      <div class="flex items-center gap-3">
+        {% block header_actions %}{% endblock %}
+        <a href="{% url 'tickets:nouveau' %}" class="btn-primary text-xs">
+          <i class="fas fa-plus"></i> Nouveau ticket
+        </a>
+      </div>
+    </header>
+    <!-- Page content -->
+    <div class="p-6 animate-fade-in">
+      {% block page_content %}{% endblock %}
+    </div>
+  </main>
+</div>
+{% endblock %}

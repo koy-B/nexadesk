@@ -1,0 +1,119 @@
+{% extends 'layout.html' %}
+{% block title %}Mon Dashboard{% endblock %}
+{% block page_title %}Mon espace{% endblock %}
+{% block page_subtitle %}Bonjour, {{ request.user.get_full_name|default:request.user.username }} 👋{% endblock %}
+
+{% block page_content %}
+<!-- Stats -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+  <div class="stat-card">
+    <div class="flex items-center justify-between mb-3">
+      <span class="text-xs font-500" style="color:var(--text-muted)">Total tickets</span>
+      <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background:rgba(99,102,241,0.15)">
+        <i class="fas fa-ticket text-sm" style="color:#818cf8"></i>
+      </div>
+    </div>
+    <p class="text-2xl font-800">{{ tickets_total }}</p>
+    <p class="text-xs mt-1" style="color:var(--text-muted)">tickets créés</p>
+  </div>
+  <div class="stat-card">
+    <div class="flex items-center justify-between mb-3">
+      <span class="text-xs font-500" style="color:var(--text-muted)">Ouverts</span>
+      <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background:rgba(59,130,246,0.15)">
+        <i class="fas fa-circle-dot text-sm" style="color:#60a5fa"></i>
+      </div>
+    </div>
+    <p class="text-2xl font-800 text-blue-400">{{ tickets_ouverts }}</p>
+    <p class="text-xs mt-1" style="color:var(--text-muted)">en attente</p>
+  </div>
+  <div class="stat-card">
+    <div class="flex items-center justify-between mb-3">
+      <span class="text-xs font-500" style="color:var(--text-muted)">En cours</span>
+      <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background:rgba(139,92,246,0.15)">
+        <i class="fas fa-spinner text-sm" style="color:#a78bfa"></i>
+      </div>
+    </div>
+    <p class="text-2xl font-800 text-purple-400">{{ tickets_en_cours }}</p>
+    <p class="text-xs mt-1" style="color:var(--text-muted)">en traitement</p>
+  </div>
+  <div class="stat-card">
+    <div class="flex items-center justify-between mb-3">
+      <span class="text-xs font-500" style="color:var(--text-muted)">Résolus</span>
+      <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background:rgba(16,185,129,0.15)">
+        <i class="fas fa-check-circle text-sm" style="color:#34d399"></i>
+      </div>
+    </div>
+    <p class="text-2xl font-800 text-emerald-400">{{ tickets_resolus }}</p>
+    <p class="text-xs mt-1" style="color:var(--text-muted)">terminés</p>
+  </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+  <!-- Tickets récents -->
+  <div class="lg:col-span-2 card p-5">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="font-700">Mes tickets récents</h3>
+      <a href="{% url 'tickets:liste' %}" class="text-xs hover:underline" style="color:#818cf8">Voir tout →</a>
+    </div>
+    {% if tickets_recents %}
+    <div class="space-y-2">
+      {% for ticket in tickets_recents %}
+      <a href="{% url 'tickets:detail' ticket.pk %}" 
+         class="flex items-center gap-3 p-3 rounded-lg transition-all hover:bg-white/5"
+         style="border:1px solid transparent; hover:border-color:var(--border)">
+        <div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 text-xs font-700"
+             style="background:rgba(99,102,241,0.15);color:#818cf8">#{{ ticket.id }}</div>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-500 truncate">{{ ticket.titre }}</p>
+          <p class="text-xs mt-0.5" style="color:var(--text-muted)">{{ ticket.created_at|date:"d/m/Y" }}</p>
+        </div>
+        <div class="flex items-center gap-2 flex-shrink-0">
+          <span class="badge badge-{{ ticket.priorite }}">{{ ticket.get_priorite_display }}</span>
+          <span class="badge badge-{{ ticket.statut }}">{{ ticket.get_statut_display }}</span>
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="text-center py-10">
+      <div class="w-12 h-12 rounded-2xl flex items-center justify-center mx-auto mb-3" style="background:rgba(99,102,241,0.1)">
+        <i class="fas fa-ticket text-xl" style="color:var(--text-muted)"></i>
+      </div>
+      <p class="font-500 text-sm mb-1">Aucun ticket</p>
+      <p class="text-xs mb-4" style="color:var(--text-muted)">Créez votre premier ticket d'assistance</p>
+      <a href="{% url 'tickets:nouveau' %}" class="btn-primary text-xs">
+        <i class="fas fa-plus"></i> Créer un ticket
+      </a>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Notifications -->
+  <div class="card p-5">
+    <h3 class="font-700 mb-4">Notifications récentes</h3>
+    {% if notifications %}
+    <div class="space-y-2">
+      {% for notif in notifications %}
+      <div class="p-3 rounded-lg" style="background:rgba(99,102,241,0.05);border:1px solid rgba(99,102,241,0.1)">
+        <div class="flex items-start gap-2">
+          <div class="w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5" style="background:rgba(99,102,241,0.15)">
+            <i class="fas fa-bell text-xs" style="color:#818cf8"></i>
+          </div>
+          <div>
+            <p class="text-xs font-600">{{ notif.titre }}</p>
+            <p class="text-xs mt-0.5" style="color:var(--text-muted)">{{ notif.message|truncatechars:60 }}</p>
+            <p class="text-xs mt-1" style="color:var(--text-muted)">{{ notif.created_at|date:"d/m H:i" }}</p>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="text-center py-8">
+      <i class="fas fa-bell-slash text-2xl mb-2" style="color:var(--text-muted)"></i>
+      <p class="text-xs" style="color:var(--text-muted)">Aucune notification</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

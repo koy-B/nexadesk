@@ -1,0 +1,36 @@
+{% extends 'layout.html' %}
+{% block title %}Modifier ticket #{{ ticket.id }}{% endblock %}
+{% block page_title %}Modifier ticket #{{ ticket.id }}{% endblock %}
+{% block page_subtitle %}{{ ticket.titre }}{% endblock %}
+
+{% block page_content %}
+<div class="max-w-2xl mx-auto">
+  <div class="card p-6">
+    <form method="post" class="space-y-5">
+      {% csrf_token %}
+      <div>
+        <label class="block text-sm font-600 mb-2">Titre</label>
+        {{ form.titre }}
+      </div>
+      <div>
+        <label class="block text-sm font-600 mb-2">Description</label>
+        {{ form.description }}
+      </div>
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm font-600 mb-2">Priorité</label>
+          {{ form.priorite }}
+        </div>
+        <div>
+          <label class="block text-sm font-600 mb-2">Catégorie</label>
+          {{ form.categorie }}
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <button type="submit" class="btn-primary"><i class="fas fa-save"></i> Enregistrer</button>
+        <a href="{% url 'tickets:detail' ticket.pk %}" class="btn-secondary"><i class="fas fa-times"></i> Annuler</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,283 @@
+{% extends 'layout.html' %}
+{% block title %}Ticket #{{ ticket.id }}{% endblock %}
+{% block page_title %}Ticket #{{ ticket.id }}{% endblock %}
+{% block page_subtitle %}{{ ticket.titre|truncatechars:60 }}{% endblock %}
+
+{% block header_actions %}
+{% if request.user.is_agent %}
+<div class="flex items-center gap-2">
+  <select id="statut-select" class="form-select text-xs" style="width:auto;min-width:130px" onchange="changerStatut(this.value)">
+    <option value="ouvert" {% if ticket.statut == 'ouvert' %}selected{% endif %}>Ouvert</option>
+    <option value="en_cours" {% if ticket.statut == 'en_cours' %}selected{% endif %}>En cours</option>
+    <option value="resolu" {% if ticket.statut == 'resolu' %}selected{% endif %}>Résolu</option>
+    <option value="ferme" {% if ticket.statut == 'ferme' %}selected{% endif %}>Fermé</option>
+  </select>
+  {% if agents %}
+  <select id="agent-select" class="form-select text-xs" style="width:auto;min-width:150px" onchange="assignerTicket(this.value)">
+    <option value="">Assigner à...</option>
+    {% for agent in agents %}
+    <option value="{{ agent.id }}" {% if ticket.assignee == agent %}selected{% endif %}>
+      {{ agent.get_full_name|default:agent.username }}
+    </option>
+    {% endfor %}
+  </select>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block page_content %}
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+  <!-- Conversation -->
+  <div class="lg:col-span-2 flex flex-col gap-4">
+    <!-- Description originale -->
+    <div class="card p-5">
+      <div class="flex items-start gap-4">
+        <div class="w-9 h-9 rounded-full flex items-center justify-center text-sm font-700 flex-shrink-0"
+             style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">
+          {{ ticket.createur.first_name|first|upper }}{{ ticket.createur.last_name|first|upper }}
+        </div>
+        <div class="flex-1">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="text-sm font-600">{{ ticket.createur.get_full_name|default:ticket.createur.username }}</span>
+            <span class="badge" style="background:rgba(99,102,241,0.1);color:#818cf8;border:1px solid rgba(99,102,241,0.2)">Créateur</span>
+            <span class="text-xs ml-auto" style="color:var(--text-muted)">{{ ticket.created_at|date:"d/m/Y à H:i" }}</span>
+          </div>
+          <div class="text-sm leading-relaxed" style="color:var(--text-secondary)">
+            {{ ticket.description|linebreaks }}
+          </div>
+          {% if ticket.pieces_jointes.all %}
+          <div class="mt-3 flex flex-wrap gap-2">
+            {% for pj in ticket.pieces_jointes.all %}
+            <a href="{{ pj.fichier.url }}" target="_blank" class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs transition-colors hover:bg-white/5" style="background:var(--surface-400);border:1px solid var(--border)">
+              <i class="fas fa-paperclip" style="color:#818cf8"></i>
+              {{ pj.nom_original|truncatechars:25 }}
+            </a>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Messages conversation -->
+    {% for msg in messages_ticket %}
+    <div class="card p-4 {% if msg.est_note_interne %}border-l-4{% endif %}" 
+         {% if msg.est_note_interne %}style="border-left-color:#f59e0b"{% endif %}>
+      <div class="flex items-start gap-3">
+        <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-700 flex-shrink-0
+          {% if msg.auteur.is_agent %}{% else %}{% endif %}"
+          style="background:{% if msg.auteur.is_agent %}linear-gradient(135deg,#8b5cf6,#6366f1){% else %}linear-gradient(135deg,#374151,#1f2937){% endif %}">
+          {{ msg.auteur.first_name|first|upper }}{{ msg.auteur.last_name|first|upper }}
+        </div>
+        <div class="flex-1">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="text-sm font-600">{{ msg.auteur.get_full_name|default:msg.auteur.username }}</span>
+            {% if msg.auteur.is_agent %}
+            <span class="badge" style="background:rgba(139,92,246,0.1);color:#a78bfa;border:1px solid rgba(139,92,246,0.2)">Agent</span>
+            {% endif %}
+            {% if msg.est_note_interne %}
+            <span class="badge" style="background:rgba(245,158,11,0.1);color:#fbbf24;border:1px solid rgba(245,158,11,0.2)">
+              <i class="fas fa-lock text-xs"></i> Note interne
+            </span>
+            {% endif %}
+            <span class="text-xs ml-auto" style="color:var(--text-muted)">{{ msg.created_at|date:"d/m/Y à H:i" }}</span>
+          </div>
+          <p class="text-sm leading-relaxed" style="color:var(--text-secondary)">{{ msg.contenu|linebreaks }}</p>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+
+    <!-- Formulaire réponse -->
+    {% if ticket.statut != 'ferme' %}
+    <div class="card p-5">
+      <h3 class="font-600 text-sm mb-4">
+        <i class="fas fa-reply mr-2" style="color:#818cf8"></i>Ajouter une réponse
+      </h3>
+      <form method="post" enctype="multipart/form-data" id="reply-form">
+        {% csrf_token %}
+        {{ form_msg.contenu }}
+        {% if form_msg.contenu.errors %}<p class="text-red-400 text-xs mt-1">{{ form_msg.contenu.errors.0 }}</p>{% endif %}
+        
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-4">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="file" name="fichiers" multiple class="hidden" id="attach-input">
+              <button type="button" onclick="document.getElementById('attach-input').click()" class="btn-secondary text-xs">
+                <i class="fas fa-paperclip"></i> Joindre
+              </button>
+            </label>
+            {% if request.user.is_agent %}
+            <label class="flex items-center gap-2 cursor-pointer">
+              {{ form_msg.est_note_interne }}
+              <span class="text-xs" style="color:var(--text-secondary)">Note interne (agents seulement)</span>
+            </label>
+            {% endif %}
+          </div>
+          <button type="submit" class="btn-primary text-sm">
+            <i class="fas fa-paper-plane"></i> Envoyer
+          </button>
+        </div>
+        <div id="attach-list" class="mt-2 space-y-1"></div>
+      </form>
+    </div>
+    {% else %}
+    <div class="card p-4 text-center">
+      <i class="fas fa-lock text-xl mb-2" style="color:var(--text-muted)"></i>
+      <p class="text-sm font-500">Ticket fermé</p>
+      <p class="text-xs mt-1" style="color:var(--text-muted)">Ce ticket ne peut plus recevoir de réponses</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Sidebar infos ticket -->
+  <div class="space-y-4">
+    <div class="card p-4">
+      <h3 class="font-600 text-sm mb-4" style="color:var(--text-muted)">INFORMATIONS</h3>
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs" style="color:var(--text-muted)">Statut</span>
+          <span class="badge badge-{{ ticket.statut }}">{{ ticket.get_statut_display }}</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-xs" style="color:var(--text-muted)">Priorité</span>
+          <span class="badge badge-{{ ticket.priorite }}">{{ ticket.get_priorite_display }}</span>
+        </div>
+        {% if ticket.categorie %}
+        <div class="flex items-center justify-between">
+          <span class="text-xs" style="color:var(--text-muted)">Catégorie</span>
+          <span class="text-xs font-500">{{ ticket.categorie.nom }}</span>
+        </div>
+        {% endif %}
+        <div class="flex items-center justify-between">
+          <span class="text-xs" style="color:var(--text-muted)">Créé le</span>
+          <span class="text-xs">{{ ticket.created_at|date:"d/m/Y" }}</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-xs" style="color:var(--text-muted)">Mis à jour</span>
+          <span class="text-xs">{{ ticket.updated_at|date:"d/m/Y" }}</span>
+        </div>
+        {% if ticket.resolu_at %}
+        <div class="flex items-center justify-between">
+          <span class="text-xs" style="color:var(--text-muted)">Résolu le</span>
+          <span class="text-xs text-emerald-400">{{ ticket.resolu_at|date:"d/m/Y" }}</span>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card p-4">
+      <h3 class="font-600 text-sm mb-3" style="color:var(--text-muted)">PERSONNES</h3>
+      <div class="space-y-3">
+        <div>
+          <p class="text-xs mb-1.5" style="color:var(--text-muted)">Créateur</p>
+          <div class="flex items-center gap-2">
+            <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-700"
+                 style="background:linear-gradient(135deg,#374151,#1f2937)">
+              {{ ticket.createur.first_name|first|upper }}{{ ticket.createur.last_name|first|upper }}
+            </div>
+            <span class="text-sm">{{ ticket.createur.get_full_name|default:ticket.createur.username }}</span>
+          </div>
+        </div>
+        {% if ticket.assignee %}
+        <div>
+          <p class="text-xs mb-1.5" style="color:var(--text-muted)">Agent assigné</p>
+          <div class="flex items-center gap-2">
+            <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-700"
+                 style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">
+              {{ ticket.assignee.first_name|first|upper }}{{ ticket.assignee.last_name|first|upper }}
+            </div>
+            <span class="text-sm">{{ ticket.assignee.get_full_name|default:ticket.assignee.username }}</span>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if ticket.tags.all %}
+    <div class="card p-4">
+      <h3 class="font-600 text-sm mb-3" style="color:var(--text-muted)">TAGS</h3>
+      <div class="flex flex-wrap gap-1.5">
+        {% for tag in ticket.tags.all %}
+        <span class="badge" style="background:rgba(139,92,246,0.1);color:#a78bfa;border:1px solid rgba(139,92,246,0.2)">{{ tag.nom }}</span>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    {% if ticket.pieces_jointes.all %}
+    <div class="card p-4">
+      <h3 class="font-600 text-sm mb-3" style="color:var(--text-muted)">FICHIERS ({{ ticket.pieces_jointes.count }})</h3>
+      <div class="space-y-2">
+        {% for pj in ticket.pieces_jointes.all %}
+        <a href="{{ pj.fichier.url }}" target="_blank" class="flex items-center gap-2 text-xs hover:text-indigo-400 transition-colors">
+          <i class="fas fa-file" style="color:#818cf8"></i>
+          <span class="flex-1 truncate">{{ pj.nom_original }}</span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    {% if request.user.is_agent or ticket.createur == request.user %}
+    <a href="{% url 'tickets:modifier' ticket.pk %}" class="btn-secondary w-full justify-center text-sm">
+      <i class="fas fa-pen"></i> Modifier le ticket
+    </a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const csrfToken = '{{ csrf_token }}';
+const ticketId = {{ ticket.id }};
+
+function changerStatut(statut) {
+  fetch(`/tickets/${ticketId}/statut/`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRFToken': csrfToken},
+    body: `statut=${statut}`
+  }).then(r => r.json()).then(data => {
+    if (data.success) {
+      showToast('Statut mis à jour', 'success');
+    }
+  });
+}
+
+function assignerTicket(agentId) {
+  if (!agentId) return;
+  fetch(`/tickets/${ticketId}/assigner/`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRFToken': csrfToken},
+    body: `agent_id=${agentId}`
+  }).then(r => r.json()).then(data => {
+    if (data.success) showToast('Ticket assigné', 'success');
+  });
+}
+
+function showToast(msg, type) {
+  const toast = document.createElement('div');
+  toast.className = 'message-toast glass rounded-xl px-4 py-3 flex items-center gap-3 min-w-64 shadow-2xl border-l-4';
+  toast.style.borderLeftColor = type === 'success' ? '#34d399' : '#f87171';
+  toast.innerHTML = `<i class="fas fa-check-circle" style="color:${type==='success'?'#34d399':'#f87171'}"></i><span class="text-sm">${msg}</span>`;
+  let container = document.getElementById('toast-container');
+  if (!container) { container = document.createElement('div'); container.id = 'toast-container'; container.className = 'messages-container'; document.body.appendChild(container); }
+  container.appendChild(toast);
+  setTimeout(() => { toast.style.opacity = '0'; toast.style.transition = 'opacity 0.3s'; setTimeout(() => toast.remove(), 300); }, 3000);
+}
+
+document.getElementById('attach-input')?.addEventListener('change', function() {
+  const list = document.getElementById('attach-list');
+  list.innerHTML = '';
+  for (let f of this.files) {
+    const div = document.createElement('div');
+    div.className = 'flex items-center gap-2 px-3 py-2 rounded-lg text-xs';
+    div.style.cssText = 'background:var(--surface-400);border:1px solid var(--border)';
+    div.innerHTML = `<i class="fas fa-file" style="color:#818cf8"></i><span>${f.name}</span>`;
+    list.appendChild(div);
+  }
+});
+</script>
+{% endblock %}

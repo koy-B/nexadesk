@@ -1,0 +1,112 @@
+{% extends 'layout.html' %}
+{% block title %}Nouveau ticket{% endblock %}
+{% block page_title %}Nouveau ticket{% endblock %}
+{% block page_subtitle %}Décrivez votre problème en détail{% endblock %}
+
+{% block page_content %}
+<div class="max-w-2xl mx-auto">
+  <div class="card p-6">
+    <form method="post" enctype="multipart/form-data" class="space-y-5">
+      {% csrf_token %}
+      
+      <div>
+        <label class="block text-sm font-600 mb-2">Titre du ticket <span class="text-red-400">*</span></label>
+        {{ form.titre }}
+        {% if form.titre.errors %}<p class="text-red-400 text-xs mt-1">{{ form.titre.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div>
+        <label class="block text-sm font-600 mb-2">Description détaillée <span class="text-red-400">*</span></label>
+        {{ form.description }}
+        {% if form.description.errors %}<p class="text-red-400 text-xs mt-1">{{ form.description.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm font-600 mb-2">Priorité</label>
+          {{ form.priorite }}
+        </div>
+        <div>
+          <label class="block text-sm font-600 mb-2">Catégorie</label>
+          {{ form.categorie }}
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-sm font-600 mb-2">Tags <span class="text-xs font-400" style="color:var(--text-muted)">(séparés par des virgules)</span></label>
+        <input type="text" name="tags_input" class="form-input" placeholder="bug, urgent, frontend...">
+      </div>
+
+      <!-- Upload fichiers -->
+      <div>
+        <label class="block text-sm font-600 mb-2">Pièces jointes</label>
+        <div class="relative border-2 border-dashed rounded-xl p-6 text-center transition-colors"
+             style="border-color:var(--border)" id="drop-zone"
+             ondragover="event.preventDefault();this.style.borderColor='#6366f1'"
+             ondragleave="this.style.borderColor='var(--border)'"
+             ondrop="handleDrop(event)">
+          <input type="file" name="fichiers" multiple id="file-input" class="absolute inset-0 opacity-0 cursor-pointer w-full h-full">
+          <i class="fas fa-cloud-arrow-up text-2xl mb-2" style="color:var(--text-muted)"></i>
+          <p class="text-sm font-500">Glissez vos fichiers ici</p>
+          <p class="text-xs mt-1" style="color:var(--text-muted)">ou cliquez pour sélectionner</p>
+        </div>
+        <div id="file-list" class="mt-2 space-y-1"></div>
+      </div>
+
+      <div class="flex items-center gap-3 pt-2">
+        <button type="submit" class="btn-primary">
+          <i class="fas fa-paper-plane"></i> Soumettre le ticket
+        </button>
+        <a href="{% url 'tickets:liste' %}" class="btn-secondary">
+          <i class="fas fa-times"></i> Annuler
+        </a>
+      </div>
+    </form>
+  </div>
+
+  <!-- Aide -->
+  <div class="card p-4 mt-4">
+    <div class="flex items-start gap-3">
+      <div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style="background:rgba(99,102,241,0.15)">
+        <i class="fas fa-lightbulb text-sm" style="color:#818cf8"></i>
+      </div>
+      <div>
+        <p class="text-sm font-600 mb-1">Conseils pour un bon ticket</p>
+        <ul class="text-xs space-y-1" style="color:var(--text-muted)">
+          <li>• Soyez précis et descriptif dans le titre</li>
+          <li>• Incluez les étapes pour reproduire le problème</li>
+          <li>• Précisez l'environnement (OS, navigateur, version)</li>
+          <li>• Joignez des captures d'écran si possible</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('file-input').addEventListener('change', function() {
+  showFiles(this.files);
+});
+
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('drop-zone').style.borderColor = 'var(--border)';
+  showFiles(e.dataTransfer.files);
+}
+
+function showFiles(files) {
+  const list = document.getElementById('file-list');
+  list.innerHTML = '';
+  for (let f of files) {
+    const div = document.createElement('div');
+    div.className = 'flex items-center gap-2 px-3 py-2 rounded-lg text-xs';
+    div.style.cssText = 'background:var(--surface-400);border:1px solid var(--border)';
+    const size = f.size > 1024*1024 ? (f.size/1024/1024).toFixed(1)+' Mo' : (f.size/1024).toFixed(0)+' Ko';
+    div.innerHTML = `<i class="fas fa-file" style="color:#818cf8"></i><span class="flex-1">${f.name}</span><span style="color:var(--text-muted)">${size}</span>`;
+    list.appendChild(div);
+  }
+}
+</script>
+{% endblock %}
